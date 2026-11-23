@@ -4,7 +4,10 @@ from langchain_google_genai import ChatGoogleGenerativeAI #Modelo
 from langchain_core.prompts import PromptTemplate #Plantilla - prompt dinámico
 from langchain_core.output_parsers import StrOutputParser #Parsea la respuesta y transforma en solo texto útil
 from langchain_core.prompts import ChatPromptTemplate #Plantilla que incluye rol de sistema e instruccion
-from consumir_gemini import parsear_respuesta_json #Valida que la respuesta final sea el JSON del auditor
+try:
+    from src.consumir_gemini import parsear_respuesta_json #Valida que la respuesta final sea el JSON del auditor
+except ModuleNotFoundError:
+    from consumir_gemini import parsear_respuesta_json
 
 load_dotenv()
 

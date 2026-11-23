@@ -17,5 +17,11 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Logs
+# Logs y registros generados en ejecución
 *.log
+*.jsonl
+resultados_evaluacion_rag.txt
+
+# Bases vectoriales locales (Chroma)
+chroma_db/
+vectorstore_politicas/

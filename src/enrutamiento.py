@@ -6,8 +6,12 @@ from langchain_core.runnables import (RunnableBranch, RunnablePassthrough, Runna
 import logging
 import json
 
-from consumir_gemini import parsear_respuesta_json #Valida el JSON que devuelve cada rama
-from cadena_tres_pasos import paso_extraccion, claves_reporte #Reutilizamos el paso 1 y las claves del reporte
+try:
+    from src.consumir_gemini import parsear_respuesta_json #Valida el JSON que devuelve cada rama
+    from src.cadena_tres_pasos import paso_extraccion, claves_reporte #Reutilizamos el paso 1 y las claves del reporte
+except ModuleNotFoundError:
+    from consumir_gemini import parsear_respuesta_json
+    from cadena_tres_pasos import paso_extraccion, claves_reporte
 
 logging.basicConfig(
     level= logging.WARNING,

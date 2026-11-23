@@ -12,8 +12,6 @@ pytest.importorskip("langchain_core") #requiere el entorno del proyecto (.venv) 
 from langchain_core.language_models import FakeListChatModel
 from langchain_core.runnables import RunnableLambda
 
-sys.path.insert(0, str(Path(__file__).parent / "src")) #enrutamiento.py importa módulos de src/ por nombre
-
 CLAUSULA_SLA = (
     "El Proveedor garantiza una disponibilidad mensual del servicio de 99,5%. "
     "Por cada hora adicional de indisponibilidad se aplicará una multa de 2 UF, "
@@ -52,10 +50,10 @@ def cargar_enrutamiento(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path) #error.log se escribe en una carpeta temporal
 
     def _cargar(modelo_simulado):
-        for nombre in ("enrutamiento", "cadena_tres_pasos"):
+        for nombre in ("enrutamiento", "cadena_tres_pasos", "src.enrutamiento", "src.cadena_tres_pasos"):
             sys.modules.pop(nombre, None)
         with patch("langchain_google_genai.ChatGoogleGenerativeAI", return_value=modelo_simulado):
-            return importlib.import_module("enrutamiento")
+            return importlib.import_module("src.enrutamiento")
 
     yield _cargar
 

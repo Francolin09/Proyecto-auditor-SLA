@@ -1,0 +1,31 @@
+# Manual de Políticas Internas de Compra y Contratación de Proveedores - v1.0
+
+## 1. Niveles de aprobación de compras
+Toda compra o contrato con proveedores se aprueba según su monto total en UF:
+- Hasta 100 UF: aprueba la jefatura del área solicitante.
+- Más de 100 UF y hasta 1.000 UF: aprueba la Gerencia de Compras.
+- Más de 1.000 UF: aprueba el Comité de Adquisiciones, con visto bueno de Fiscalía.
+
+## 2. Cotizaciones mínimas
+Las compras superiores a 500 UF requieren al menos tres cotizaciones comparables de proveedores distintos. Solo se permite trato directo con un proveedor único cuando exista una justificación técnica escrita, aprobada por la Gerencia de Compras.
+
+## 3. Multas exigibles en contratos con SLA
+Todo contrato de servicios con nivel de servicio (SLA) debe incluir multas por incumplimiento. La disponibilidad mínima aceptable es 99,5% mensual. La multa mínima es de 1 UF por cada hora de indisponibilidad bajo el nivel comprometido. El tope de multas no puede ser inferior al 15% del valor mensual del contrato; un tope menor se considera riesgo alto y requiere aprobación de la Gerencia de Compras.
+
+## 4. Multas por atraso en entregas
+Los contratos de suministro deben fijar un plazo de entrega en días hábiles y una multa por atraso de al menos 0,3 UF por día hábil. El tope de multas por atraso no puede superar el 20% del valor de la orden de compra. Superado ese tope, la empresa puede poner término anticipado al contrato.
+
+## 5. Garantías de fiel cumplimiento
+Los contratos superiores a 1.000 UF exigen una boleta de garantía o póliza de fiel cumplimiento equivalente al 5% del valor total del contrato, vigente hasta 90 días después de su término. Las multas impagas pueden cobrarse con cargo a esta garantía.
+
+## 6. Plazo de pago y descuento de multas
+Las facturas de proveedores se pagan dentro de 30 días corridos desde su recepción, conforme a la Ley 21.131. Las multas se descuentan de la factura del mes siguiente al incumplimiento, previa notificación escrita al proveedor y aprobación del administrador del contrato.
+
+## 7. Protección de datos y confidencialidad
+Todo proveedor que trate datos personales de clientes o trabajadores debe cumplir la Ley 19.628 sobre protección de la vida privada, firmar un acuerdo de confidencialidad y notificar cualquier incidente de seguridad dentro de 24 horas. Las cláusulas que omitan estas obligaciones requieren revisión de Fiscalía.
+
+## 8. Resolución de conflictos
+Las controversias se resuelven preferentemente por arbitraje en Santiago, ante el Centro de Arbitraje y Mediación de la Cámara de Comercio de Santiago (CAM Santiago). No se aceptan cláusulas que fijen jurisdicción en el extranjero ni que renuncien a acciones legales sin aprobación de Fiscalía.
+
+## 9. Conflictos de interés
+Ningún trabajador puede participar en la evaluación o adjudicación de un proveedor con el que tenga relación de parentesco o participación societaria. El conflicto debe declararse por escrito antes de iniciar la evaluación.
