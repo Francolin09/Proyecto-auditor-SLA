@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 import time
 
+#Registro de métricas en RAG
 try:
     from src.rag_indexer import cargar_vector_store, formatear_contexto, CARPETA_DB
 except ModuleNotFoundError:
