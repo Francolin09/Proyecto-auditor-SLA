@@ -155,6 +155,7 @@ def test_registrar_consulta_y_guardar_jsonl(tmp_path):
         )
 
     vs_falso.as_retriever.assert_called_once_with(search_kwargs={"k": 2})
+    assert reg["trace_id"].startswith("trace-")
     assert reg["respuesta_generada"] == "No cumple: el tope mínimo es 15% [1]."
     assert reg["citas_disponibles"][1].startswith("manual_politicas_compra.txt")
     assert set(reg["tiempo_ms"]) == {"embed_y_busqueda", "armado_prompt", "generacion"}

@@ -9,9 +9,11 @@ import json
 try:
     from src.consumir_gemini import parsear_respuesta_json #Valida el JSON que devuelve cada rama
     from src.cadena_tres_pasos import paso_extraccion, claves_reporte #Reutilizamos el paso 1 y las claves del reporte
+    from src.prevencion_prompt_inyection import detectar_inyeccion #Capa 3 de defensa ante prompt injection
 except ModuleNotFoundError:
     from consumir_gemini import parsear_respuesta_json
     from cadena_tres_pasos import paso_extraccion, claves_reporte
+    from prevencion_prompt_inyection import detectar_inyeccion
 
 logging.basicConfig(
     level= logging.WARNING,
@@ -157,6 +159,11 @@ cadena_robusta = cadena_con_enrutamiento.with_fallbacks([respuesta_generica])
 
 def procesar_mensaje_seguro(cadena, mensaje):
     #mensaje: texto de la cláusula contractual a auditar
+    #Antes de gastar tokens, bloqueamos cláusulas con instrucciones sospechosas (prompt injection)
+    patrones = detectar_inyeccion(mensaje)
+    if patrones:
+        logger.warning("Cláusula bloqueada por posible prompt injection (%d patrones)", len(patrones))
+        return reporte_revision_manual("Cláusula bloqueada: contiene instrucciones sospechosas (posible prompt injection).")
     try:
         return cadena.invoke({"texto": mensaje})
     except Exception as error:

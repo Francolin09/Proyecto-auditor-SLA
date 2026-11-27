@@ -7,7 +7,6 @@ from langchain_core.documents import Document
 from src import agente_con_herramientas
 from src import agente_con_memoria
 from src import prueba_embeddings
-from src import tuning_opciones
 
 
 # ---------- Herramientas del auditor (src/agente_con_herramientas.py) ----------
@@ -162,16 +161,9 @@ def test_registrar_traza_escribe_jsonl(tmp_path):
     assert linea["respuesta_final"] == "La multa aplicable es de 10 UF."
 
 
-# ---------- Similitud de embeddings y opciones de tuning ----------
+# ---------- Similitud de embeddings ----------
 
 def test_similitud_coseno_vectores():
     assert prueba_embeddings.similitud_coseno([1.0, 0.0], [1.0, 0.0]) == pytest.approx(1.0)
     assert prueba_embeddings.similitud_coseno([1.0, 0.0], [0.0, 1.0]) == pytest.approx(0.0)
     assert prueba_embeddings.similitud_coseno([0.0, 0.0], [1.0, 1.0]) == 0.0
-
-
-def test_listar_opciones_tuning_expone_modos_y_peft():
-    opciones = tuning_opciones.listar_opciones_tuning()
-    assert any("PEFT" in m for m in opciones["modos"])
-    assert len(opciones["tamanios_adapter"]) > 0
-    assert set(opciones["hiperparametros"]) == {"epoch_count", "learning_rate_multiplier", "batch_size"}

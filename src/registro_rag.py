@@ -1,5 +1,6 @@
 import os
 import json
+import uuid
 from contextlib import contextmanager #Administrador de contexto: ejecuta antes, durante y despues de una accion
 from datetime import datetime, timezone
 from dotenv import load_dotenv
@@ -9,8 +10,10 @@ import time
 #Registro de métricas en RAG
 try:
     from src.rag_indexer import cargar_vector_store, formatear_contexto, CARPETA_DB
+    from src.prevencion_prompt_inyection import detectar_inyeccion, IntentoDeInyeccionError
 except ModuleNotFoundError:
     from rag_indexer import cargar_vector_store, formatear_contexto, CARPETA_DB
+    from prevencion_prompt_inyection import detectar_inyeccion, IntentoDeInyeccionError
 
 load_dotenv()
 
@@ -55,8 +58,15 @@ def texto_de_respuesta(contenido) -> str:
     return contenido
 
 def registrar_consulta(vector_store, pregunta:str, k:int = 3) -> dict:
-    #Lo que hara será ejecutar de punta a punta el proceso completo con RAG. (recuperacion + prompt con contexto + generacion con gemini)
+    #Lo que hara será ejecutar de punta a punta el proceso completo con RAG. (validación + recuperacion + prompt con contexto + generacion con gemini)
     #Medir la latencia de cada etapa y extraer los tokens consumidos reales y el costo de todo esto
+    patrones_pregunta = detectar_inyeccion(pregunta)
+    if patrones_pregunta:
+        raise IntentoDeInyeccionError(
+            f"Consulta bloqueada por seguridad: se detectaron {len(patrones_pregunta)} patrones sospechosos"
+        )
+
+    trace_id = f"trace-{uuid.uuid4().hex[:8]}"
     tiempos = {} #Es donde almacenaremos la latencia de cada etapa
 
     chat_model = ChatGoogleGenerativeAI(model=MODELO_CHAT)
@@ -66,9 +76,10 @@ def registrar_consulta(vector_store, pregunta:str, k:int = 3) -> dict:
         retriever = vector_store.as_retriever(search_kwargs={"k":k})
         chunks = retriever.invoke(pregunta)
 
-    #Etapa 2: Armado del prompt agregando contexto/chunks formateados
+    #Etapa 2: Armado del prompt descartando chunks con inyección indirecta
     with medir(tiempos, "armado_prompt"):
-        contexto, citas = formatear_contexto(chunks)
+        chunks_seguros = [c for c in chunks if not detectar_inyeccion(c.page_content)]
+        contexto, citas = formatear_contexto(chunks_seguros)
         prompt = PROMPT_TEMPLATE.format(contexto=contexto, pregunta=pregunta)
 
     #Etapa 3: Generación de la respuesta con gemini
@@ -89,6 +100,7 @@ def registrar_consulta(vector_store, pregunta:str, k:int = 3) -> dict:
     #construir el diccionario con toda la info que obtuvimos
     registro = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
+        "trace_id": trace_id,
         "pregunta":pregunta,
         "k":k,
         "respuesta_generada": texto_de_respuesta(respuesta.content),

@@ -1,12 +1,8 @@
 # Decisión técnica: RAG vs. Fine-Tuning (PEFT) en el Auditor de Contratos
 
-## Qué se exploró
+## Qué se evaluó
 
-En [`src/tuning_opciones.py`](../src/tuning_opciones.py) se inspeccionaron las opciones de ajuste fino que expone `google.genai.types`:
-
-- **Modos (`TuningMode`):** `TUNING_MODE_FULL` (reentrenamiento completo) y `TUNING_MODE_PEFT_ADAPTER` (adaptadores ligeros sobre el modelo congelado).
-- **Tamaños de adaptador (`AdapterSize`):** `ADAPTER_SIZE_ONE`, `ADAPTER_SIZE_FOUR`, `ADAPTER_SIZE_EIGHT`, `ADAPTER_SIZE_SIXTEEN`, etc.
-- **Hiperparámetros (`CreateTuningJobConfig`):** `epoch_count`, `learning_rate_multiplier` y `batch_size`.
+Las tres formas de personalizar el comportamiento del modelo: **RAG**, **tool calling** y **fine-tuning** (completo o PEFT con adaptadores ligeros sobre el modelo congelado). Para el caso PEFT, [`src/laboratorio_dataset.py`](../src/laboratorio_dataset.py) prepara un dataset de cláusulas etiquetadas (`tipo_clausula`, `categoria_riesgo`) y revisa su formato (`validar_dataset`) y su balance entre categorías (`chequear_balance`).
 
 ## Decisión para el Auditor
 

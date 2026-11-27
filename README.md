@@ -26,12 +26,17 @@ El Auditor analiza cláusulas de contratos con proveedores (SLAs, multas, plazos
 | `src/registro_rag.py` | Ejecuta consultas RAG obligando a citar `[n]`, mide latencia por etapa con el context manager `@contextmanager medir`, calcula costo con tokens reales y registra en `registro_latencia_costo_rag.jsonl`. |
 | `src/agente_con_herramientas.py` | Agente con tool calling (`create_tool_calling_agent` + `AgentExecutor`) y 4 herramientas del dominio: `buscar_politica_compra` (RAG con citas), `calcular_multa_sla` (validada con Pydantic `args_schema`), `convertir_uf_a_clp` (`mindicador.cl`) y `auditar_clausula` (`enrutamiento.py`). |
 | `src/agente_con_memoria.py` | Extiende el agente con memoria por contrato (`RunnableWithMessageHistory` + `InMemoryChatMessageHistory`), consulta de estado/historial (`consultar_estado_contrato_detallado`), aprobación humana con timeout para `aplicar_descuento_factura` (`esperar_aprobacion` + `registro_aprobaciones`) y trazas en `trazas_agente.jsonl` (`registrar_traza`). |
-| `src/tuning_opciones.py` | Inspecciona modos (`TuningMode`: FULL vs. PEFT), tamaños de adaptador (`AdapterSize`) e hiperparámetros en `google.genai.types` (ver `docs/decision_tuning_vs_rag.md`). |
+| `src/prevencion_prompt_inyection.py` | Defensa en 3 capas ante prompt injection: separación de roles (`SystemMessage`/`HumanMessage`), contexto delimitado con `<contexto>` y detección de patrones sospechosos (`detectar_inyeccion`). `enrutamiento.py` la usa para bloquear cláusulas maliciosas antes de llamar al modelo. |
+| `src/logs_rag.py` | Logs JSON estructurados del RAG de políticas (`rag_logs.jsonl`) con `trace_id` por consulta (`contextvars`), un `BaseCallbackHandler` que registra retriever y modelo, y huellas SHA-256 (`generar_huella`) en vez del texto crudo. |
+| `src/versionado_prompt_langgraph.py` | Registro inmutable de versiones del prompt de clasificación (`RegistroDePrompts`, `diff_prompts`) y un grafo LangGraph que exige aprobación humana (`interrupt` + `Command(resume=...)`) antes de desplegar una nueva versión. |
+| `src/laboratorio_dataset.py` | Dataset de cláusulas etiquetadas (`tipo_clausula`, `categoria_riesgo`) como `TuningExample`, con validación de formato (`validar_dataset`) y de balance entre categorías (`chequear_balance`). |
+| `src/matriz_riesgos.py` | Matriz de riesgos propia del Auditor con cálculo de `puntaje_riesgo`, clasificación (`CRITICO`/`ALTO`/`MEDIO`/`BAJO`) y análisis de sensibilidad `esta_en_el_limite`. |
 | `test_cliente.py` | 25 pruebas unitarias con mocks (sin red): cliente HTTP, reintentos, costos, limpieza, validación JSON, métricas e indicador económico. |
 | `test_orquestamiento.py` | 8 pruebas con modelo simulado (sin red): rutas financiera, legal y no reconocida, fallback por JSON inválido o caída del modelo, y registro en `error.log`. |
 | `test_chunking.py` | 4 pruebas de segmentación del manual de políticas, integridad de chunks y correspondencia con los ids de `CASOS_EVALUACION`. |
 | `test_rag.py` | 10 pruebas de formato de citas, indexación con ids estables, métricas `precision@k`/`recall@k`/`F1`, cronometraje por etapa y registro JSONL. |
-| `test_agente.py` | 11 pruebas de herramientas del auditor (cálculo de multa SLA con/sin tope, conversión UF→CLP, búsqueda de políticas, auditoría de cláusula), memoria por sesión, aprobación humana (HITL), trazas JSONL, similitud coseno y opciones de tuning. |
+| `test_agente.py` | 11 pruebas de herramientas del auditor (cálculo de multa SLA con/sin tope, conversión UF→CLP, búsqueda de políticas, auditoría de cláusula), memoria por sesión, aprobación humana (HITL), trazas JSONL y similitud coseno. |
+| `test_seguridad.py` | 12 pruebas de prompt injection (detección, bloqueo antes de llamar al modelo y descarte de contexto contaminado), logs JSON con `trace_id` y huellas, versionado de prompts con aprobación en LangGraph y validación/balance del dataset de cláusulas. |
 
 Todos los módulos de generación usan el modelo **`gemini-3.1-flash-lite`**, elegido en `docs/decision_arquitectura_modelo.md`, y los embeddings usan **`models/gemini-embedding-001`**.
 
@@ -81,7 +86,11 @@ python evaluador_rag.py            # evalúa precision@k, recall@k y F1 -> resul
 python registro_rag.py             # consulta RAG con citas + latencia y costo -> registro_latencia_costo_rag.jsonl
 python agente_con_herramientas.py  # agente auditor con 4 herramientas
 python agente_con_memoria.py       # agente con memoria por contrato, HITL y trazas -> trazas_agente.jsonl
-python tuning_opciones.py          # modos de fine-tuning / PEFT disponibles en el SDK
+python prevencion_prompt_inyection.py  # bloqueo de consultas y descarte de cláusulas con prompt injection
+python logs_rag.py                      # consulta RAG con logs JSON y trace_id -> rag_logs.jsonl
+python versionado_prompt_langgraph.py   # versionado del prompt + aprobación humana del despliegue (LangGraph)
+python laboratorio_dataset.py           # validación y balance del dataset de cláusulas etiquetadas
+python matriz_riesgos.py                # matriz de riesgos del auditor y análisis de sensibilidad
 ```
 
 ## Pruebas
@@ -92,12 +101,12 @@ Con el entorno virtual del proyecto activado (`.venv`):
 python -m pytest -q
 ```
 
-Las 58 pruebas usan mocks y modelos simulados, por lo que se ejecutan en ~1 segundo, sin red y sin costo.
+Las 70 pruebas usan mocks y modelos simulados, por lo que se ejecutan en segundos, sin red y sin costo.
 
 ## Estructura de carpetas
 
 - `src/` : código fuente del Auditor y `manual_politicas_compra.txt`.
-- `docs/` : documentación técnica (`decision_arquitectura_modelo.md`, `limites_metrica.md`, `decision_tuning_vs_rag.md`, diagramas).
+- `docs/` : documentación técnica (`decision_arquitectura_modelo.md`, `limites_metrica.md`, `decision_tuning_vs_rag.md`, `limites_autonomia.md`, `checklist_operativo.md`, diagramas).
 - `tests/` : reservado para cuando la suite se mueva desde la raíz.
 - `requirements.txt` : dependencias de Python del proyecto.
 - `.env.example` : plantilla de variables de entorno.
@@ -107,5 +116,4 @@ Las 58 pruebas usan mocks y modelos simulados, por lo que se ejecutan en ~1 segu
 
 Estas piezas se agregarán en los próximos bloques del programa:
 
-- Mitigación dedicada de prompt injection con validador de entrada sobre textos de contratos.
 - Endpoints HTTP con FastAPI y empaquetado con Docker.
