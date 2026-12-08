@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError # Error de validación 422
 from starlette.exceptions import HTTPException as StarletteHTTPException # 404, 405, etc.
 from fastapi.responses import JSONResponse # Construye la respuesta HTTP JSON uniforme
 
+from servicio.esquemas import RespuestaError
 from src.prevencion_prompt_inyection import IntentoDeInyeccionError
 
 logger = logging.getLogger("servicio")
@@ -12,6 +13,22 @@ CODIGOS = {
     400: "solicitud_invalida",
     404: "no_encontrado",
     405: "metodo_no_permitido",
+}
+
+# Respuestas de error reutilizables para documentar OpenAPI (responses=...)
+RESPUESTAS_ERROR_COMUNES = {
+    422: {"model": RespuestaError, "description": "Error de validación en los parámetros o cuerpo"},
+    500: {"model": RespuestaError, "description": "Error interno inesperado"},
+}
+
+RESPUESTAS_CON_SEGURIDAD = {
+    400: {"model": RespuestaError, "description": "Consulta o cláusula bloqueada por posible prompt injection"},
+    **RESPUESTAS_ERROR_COMUNES,
+}
+
+RESPUESTAS_RECURSO = {
+    404: {"model": RespuestaError, "description": "Contrato no encontrado"},
+    **RESPUESTAS_ERROR_COMUNES,
 }
 
 

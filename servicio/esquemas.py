@@ -1,6 +1,17 @@
 from pydantic import BaseModel, Field, ConfigDict
 
 
+class DetalleCampoError(BaseModel):
+    campo: str
+    problema: str
+
+
+class RespuestaError(BaseModel):
+    codigo: str = Field(examples=["no_encontrado"])
+    mensaje: str = Field(examples=["No se encontró el recurso solicitado"])
+    campos: list[DetalleCampoError] | None = None
+
+
 class ConsultaPolitica(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     pregunta: str = Field(

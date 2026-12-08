@@ -8,7 +8,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py esquemas.py errores.py ./
+COPY servicio/ ./servicio/
 COPY src/ ./src/
 
 RUN useradd --create-home --uid 10001 app && chown -R app:app /app
@@ -19,4 +19,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
     CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "servicio.main:app", "--host", "0.0.0.0", "--port", "8000"]

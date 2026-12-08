@@ -27,7 +27,7 @@ Diagrama: `docs/Diagrama.jpg`
 - **Modelo:** Gemini (`gemini-3.1-flash-lite` y `models/gemini-embedding-001`) vía API, con `GEMINI_API_KEY` en `.env`.
 - **Vector store:** Chroma persistido en `vectorstore_politicas/` (9 secciones de `src/manual_politicas_compra.txt`).
 - **Orquestación:** recuperación con citas `[n]`, filtro anti-prompt injection (`src/prevencion_prompt_inyection.py`), enrutamiento Financiero/SLA vs. Legal/Normativo (`src/enrutamiento.py`), logs JSON con `trace_id` (`src/logs_rag.py`) y aprobación humana con LangGraph (`src/versionado_prompt_langgraph.py`).
-- **Exposición:** servicio FastAPI (`main.py`, `esquemas.py`, `errores.py`) con endpoints de consulta RAG, auditoría de cláusulas, contratos, cálculo de multas y `/health`.
+- **Exposición:** servicio FastAPI (`servicio/main.py`, `servicio/esquemas.py`, `servicio/errores.py`) con endpoints de consulta RAG, auditoría de cláusulas, contratos, cálculo de multas y `/health`.
 - **Empaquetado:** imagen Docker (`Dockerfile` + `compose.yml`) con usuario no-root y `vectorstore_politicas/` montado como volumen.
 
 ## 4. Criterios de aceptación

@@ -1,27 +1,33 @@
+import sys
 import httpx
+from casos import CASOS
+
+URL_BASE = "http://127.0.0.1:8000"
+
+
+def ejecutar_tabla(url_base: str = URL_BASE) -> int:
+    fallos = 0
+    with httpx.Client(base_url=url_base, timeout=30.0) as cliente:
+        for caso in CASOS:
+            r = cliente.request(
+                caso["metodo"],
+                caso["ruta"],
+                params=caso.get("params"),
+                json=caso.get("json"),
+            )
+            ok = r.status_code == caso["esperado"]
+            if ok and "codigo_error" in caso:
+                ok = r.json().get("codigo") == caso["codigo_error"]
+            estado = "PASS" if ok else "FAIL"
+            if not ok:
+                fallos += 1
+            print(
+                f"[{estado}] {caso['id']} {caso['metodo']:6} {caso['ruta']:26} "
+                f"esperado={caso['esperado']} obtenido={r.status_code}"
+            )
+    print(f"\nResultado: {len(CASOS) - fallos}/{len(CASOS)} casos aprobados")
+    return fallos
+
 
 if __name__ == "__main__":
-    with httpx.Client(base_url="http://127.0.0.1:8000", timeout=30.0) as cliente:
-        r_health = cliente.get("/health")
-        print("GET /health ->", r_health.status_code, r_health.json())
-
-        r_contrato = cliente.get("/contratos/CTR-2026-014", params={"incluir_historial": True})
-        print("GET /contratos/CTR-2026-014 ->", r_contrato.status_code, r_contrato.json())
-
-        r_multa = cliente.post(
-            "/multas/calcular",
-            json={
-                "horas_indisponibilidad": 8,
-                "multa_uf_por_hora": 2,
-                "valor_mensual_contrato_uf": 100,
-                "tope_porcentaje": 10,
-                "convertir_clp": False,
-            },
-        )
-        print("POST /multas/calcular ->", r_multa.status_code, r_multa.json())
-
-        r_politica = cliente.post(
-            "/politicas/consultar",
-            json={"pregunta": "¿Qué tope mínimo de multas exige la política en un contrato con SLA?"},
-        )
-        print("POST /politicas/consultar ->", r_politica.status_code, r_politica.json())
+    sys.exit(1 if ejecutar_tabla() else 0)

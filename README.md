@@ -31,16 +31,16 @@ El Auditor analiza cláusulas de contratos con proveedores (SLAs, multas, plazos
 | `src/versionado_prompt_langgraph.py` | Registro inmutable de versiones del prompt de clasificación (`RegistroDePrompts`, `diff_prompts`) y un grafo LangGraph que exige aprobación humana (`interrupt` + `Command(resume=...)`) antes de desplegar una nueva versión. |
 | `src/laboratorio_dataset.py` | Dataset de cláusulas etiquetadas (`tipo_clausula`, `categoria_riesgo`) como `TuningExample`, con validación de formato (`validar_dataset`) y de balance entre categorías (`chequear_balance`). |
 | `src/matriz_riesgos.py` | Matriz de riesgos propia del Auditor con cálculo de `puntaje_riesgo`, clasificación (`CRITICO`/`ALTO`/`MEDIO`/`BAJO`) y análisis de sensibilidad `esta_en_el_limite`. |
-| `main.py`, `esquemas.py`, `errores.py` | API REST con FastAPI (`GET /health`, `POST /politicas/consultar`, `POST /clausulas/auditar`, `GET /contratos/{codigo_contrato}`, `POST /multas/calcular`), modelos Pydantic y manejadores uniformes para 400/404/405/422/500. |
+| `servicio/` (`main.py`, `esquemas.py`, `errores.py`) | API REST con FastAPI (`GET /health`, `POST /politicas/consultar`, `POST /clausulas/auditar`, `GET /contratos/{codigo_contrato}`, `POST /multas/calcular`), modelos Pydantic, respuestas de error documentadas en OpenAPI (`RespuestaError`) y manejadores uniformes para 400/404/405/422/500. |
 | `Dockerfile`, `compose.yml`, `.dockerignore` | Empaquetado de la API en contenedor `python:3.11-slim` con usuario no-root (`app`), `HEALTHCHECK` en `/health` y montaje de `vectorstore_politicas/`. |
-| `cliente_externo.py` | Script rápido con `httpx` para probar la API levantada en `http://127.0.0.1:8000`. |
+| `casos.py`, `cliente_externo.py`, `registrar_pruebas.py` | Tabla compartida de casos (4 válidos y 6 inválidos cubriendo 400, 404, 405 y 422), cliente `httpx` contra el servidor en marcha y generador automático de `docs/registro_pruebas.md`. |
 | `test_cliente.py` | 25 pruebas unitarias con mocks (sin red): cliente HTTP, reintentos, costos, limpieza, validación JSON, métricas e indicador económico. |
 | `test_orquestamiento.py` | 8 pruebas con modelo simulado (sin red): rutas financiera, legal y no reconocida, fallback por JSON inválido o caída del modelo, y registro en `error.log`. |
 | `test_chunking.py` | 4 pruebas de segmentación del manual de políticas, integridad de chunks y correspondencia con los ids de `CASOS_EVALUACION`. |
 | `test_rag.py` | 10 pruebas de formato de citas, indexación con ids estables, métricas `precision@k`/`recall@k`/`F1`, cronometraje por etapa y registro JSONL. |
 | `test_agente.py` | 11 pruebas de herramientas del auditor (cálculo de multa SLA con/sin tope, conversión UF→CLP, búsqueda de políticas, auditoría de cláusula), memoria por sesión, aprobación humana (HITL), trazas JSONL y similitud coseno. |
 | `test_seguridad.py` | 16 pruebas de prompt injection (detección, bloqueo en enrutamiento y RAG, descarte de contexto contaminado), logs JSON con `trace_id`, huellas y tokens, versionado de prompts en LangGraph, dataset de cláusulas y matriz de riesgos. |
-| `test_api.py` | 8 pruebas de la API con `TestClient` (sin red ni servidor): `/health`, `/contratos/{codigo}`, `/multas/calcular`, `/politicas/consultar`, `/clausulas/auditar` y manejo de errores 400, 404, 422 y 500. |
+| `tests/test_api.py` | 16 pruebas de la API con `TestClient` (sin red ni servidor): tabla completa de `casos.py` (4 válidos + 6 inválidos con 400/404/405/422), citas RAG, enrutamiento, UF→CLP, privacidad 422, error 500 y documentación OpenAPI. |
 
 Todos los módulos de generación usan el modelo **`gemini-3.1-flash-lite`**, elegido en `docs/decision_arquitectura_modelo.md`, y los embeddings usan **`models/gemini-embedding-001`**.
 
@@ -99,10 +99,13 @@ python src/logs_rag.py
 
 ```bash
 # Levantar la API localmente (documentación interactiva en http://127.0.0.1:8000/docs)
-uvicorn main:app --reload
+uvicorn servicio.main:app --reload
 
-# Probar los endpoints contra la API levantada (en otra terminal)
+# Ejecutar la tabla de casos contra la API levantada (en otra terminal)
 python cliente_externo.py
+
+# Validar cobertura de casos y regenerar docs/registro_pruebas.md
+python registrar_pruebas.py
 
 # Levantar con Docker Compose
 docker compose up --build
@@ -135,13 +138,14 @@ python test_chunking.py            # inspección de los 9 chunks del manual (sin
 python -m pytest -q
 ```
 
-Las 82 pruebas usan mocks, modelos simulados y `TestClient`, por lo que se ejecutan en segundos, sin red y sin costo.
+Las 90 pruebas usan mocks, modelos simulados y `TestClient`, por lo que se ejecutan en segundos, sin red y sin costo.
 
 ## Estructura de carpetas
 
+- `servicio/` : API FastAPI (`main.py`, `esquemas.py`, `errores.py`).
 - `src/` : código fuente del Auditor y `manual_politicas_compra.txt`.
-- `docs/` : documentación técnica (`ficha_diseno_funcional.md`, `decision_arquitectura_modelo.md`, `limites_metrica.md`, `decision_tuning_vs_rag.md`, `limites_autonomia.md`, `checklist_operativo.md`, diagramas).
-- `tests/` : reservado para cuando la suite se mueva desde la raíz.
+- `docs/` : documentación técnica (`ficha_diseno_funcional.md`, `registro_pruebas.md`, `decision_arquitectura_modelo.md`, `limites_metrica.md`, `decision_tuning_vs_rag.md`, `limites_autonomia.md`, `checklist_operativo.md`, diagramas).
+- `tests/` : pruebas de la API (`tests/test_api.py`).
 - `requirements.txt` : dependencias de Python del proyecto.
 - `.env.example` : plantilla de variables de entorno.
 - `.gitignore` : archivos ignorados por Git (`.venv`, `.env`, bases Chroma, logs y registros `.jsonl`).

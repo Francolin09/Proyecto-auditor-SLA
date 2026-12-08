@@ -1,8 +1,13 @@
 from typing import Annotated
 from fastapi import FastAPI, HTTPException, Path
 
-from errores import registrar
-from esquemas import (
+from servicio.errores import (
+    RESPUESTAS_CON_SEGURIDAD,
+    RESPUESTAS_ERROR_COMUNES,
+    RESPUESTAS_RECURSO,
+    registrar,
+)
+from servicio.esquemas import (
     CalculoMultaSLA,
     ConsultaPolitica,
     EstadoContrato,
@@ -41,6 +46,7 @@ def health():
     tags=["politicas"],
     summary="Consulta el manual de políticas de compra mediante RAG con citas",
     response_model=RespuestaPolitica,
+    responses=RESPUESTAS_CON_SEGURIDAD,
 )
 def consultar_politicas(datos: ConsultaPolitica):
     vs = cargar_vector_store(CARPETA_DB)
@@ -60,6 +66,7 @@ def consultar_politicas(datos: ConsultaPolitica):
     tags=["auditoria"],
     summary="Audita una cláusula contractual con enrutamiento Financiero/SLA vs. Legal/Normativo",
     response_model=ReporteAuditoria,
+    responses=RESPUESTAS_CON_SEGURIDAD,
 )
 def auditar_clausula(datos: SolicitudAuditoria):
     patrones = detectar_inyeccion(datos.texto)
@@ -76,6 +83,7 @@ def auditar_clausula(datos: SolicitudAuditoria):
     tags=["contratos"],
     summary="Consulta el estado de auditoría de un contrato",
     response_model=EstadoContrato,
+    responses=RESPUESTAS_RECURSO,
 )
 def consultar_contrato(
     codigo_contrato: Annotated[
@@ -102,6 +110,7 @@ def consultar_contrato(
     tags=["auditoria"],
     summary="Calcula penalidad SLA en UF con tope porcentual y conversión opcional a CLP",
     response_model=ResultadoMultaSLA,
+    responses=RESPUESTAS_ERROR_COMUNES,
 )
 def calcular_multa(datos: CalculoMultaSLA):
     multa_bruta_uf = round(datos.horas_indisponibilidad * datos.multa_uf_por_hora, 2)
