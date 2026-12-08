@@ -1,0 +1,13 @@
+name: auditor-contratos-sla
+
+services:
+  api:
+    build: .
+    image: auditor-contratos-api:1.0
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ENTORNO: ${ENTORNO:-desarrollo}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./vectorstore_politicas:/app/vectorstore_politicas

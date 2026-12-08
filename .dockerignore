@@ -1,0 +1,17 @@
+.git
+.venv
+.vscode
+.pytest_cache
+__pycache__
+*.pyc
+.env
+*.log
+*.jsonl
+resultados_*.json
+resultados_*.txt
+cliente_externo.py
+test_*.py
+tests
+docs
+chroma_db
+vectorstore_politicas

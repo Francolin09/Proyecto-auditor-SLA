@@ -31,12 +31,16 @@ El Auditor analiza cláusulas de contratos con proveedores (SLAs, multas, plazos
 | `src/versionado_prompt_langgraph.py` | Registro inmutable de versiones del prompt de clasificación (`RegistroDePrompts`, `diff_prompts`) y un grafo LangGraph que exige aprobación humana (`interrupt` + `Command(resume=...)`) antes de desplegar una nueva versión. |
 | `src/laboratorio_dataset.py` | Dataset de cláusulas etiquetadas (`tipo_clausula`, `categoria_riesgo`) como `TuningExample`, con validación de formato (`validar_dataset`) y de balance entre categorías (`chequear_balance`). |
 | `src/matriz_riesgos.py` | Matriz de riesgos propia del Auditor con cálculo de `puntaje_riesgo`, clasificación (`CRITICO`/`ALTO`/`MEDIO`/`BAJO`) y análisis de sensibilidad `esta_en_el_limite`. |
+| `main.py`, `esquemas.py`, `errores.py` | API REST con FastAPI (`GET /health`, `POST /politicas/consultar`, `POST /clausulas/auditar`, `GET /contratos/{codigo_contrato}`, `POST /multas/calcular`), modelos Pydantic y manejadores uniformes para 400/404/405/422/500. |
+| `Dockerfile`, `compose.yml`, `.dockerignore` | Empaquetado de la API en contenedor `python:3.11-slim` con usuario no-root (`app`), `HEALTHCHECK` en `/health` y montaje de `vectorstore_politicas/`. |
+| `cliente_externo.py` | Script rápido con `httpx` para probar la API levantada en `http://127.0.0.1:8000`. |
 | `test_cliente.py` | 25 pruebas unitarias con mocks (sin red): cliente HTTP, reintentos, costos, limpieza, validación JSON, métricas e indicador económico. |
 | `test_orquestamiento.py` | 8 pruebas con modelo simulado (sin red): rutas financiera, legal y no reconocida, fallback por JSON inválido o caída del modelo, y registro en `error.log`. |
 | `test_chunking.py` | 4 pruebas de segmentación del manual de políticas, integridad de chunks y correspondencia con los ids de `CASOS_EVALUACION`. |
 | `test_rag.py` | 10 pruebas de formato de citas, indexación con ids estables, métricas `precision@k`/`recall@k`/`F1`, cronometraje por etapa y registro JSONL. |
 | `test_agente.py` | 11 pruebas de herramientas del auditor (cálculo de multa SLA con/sin tope, conversión UF→CLP, búsqueda de políticas, auditoría de cláusula), memoria por sesión, aprobación humana (HITL), trazas JSONL y similitud coseno. |
-| `test_seguridad.py` | 12 pruebas de prompt injection (detección, bloqueo antes de llamar al modelo y descarte de contexto contaminado), logs JSON con `trace_id` y huellas, versionado de prompts con aprobación en LangGraph y validación/balance del dataset de cláusulas. |
+| `test_seguridad.py` | 16 pruebas de prompt injection (detección, bloqueo en enrutamiento y RAG, descarte de contexto contaminado), logs JSON con `trace_id`, huellas y tokens, versionado de prompts en LangGraph, dataset de cláusulas y matriz de riesgos. |
+| `test_api.py` | 8 pruebas de la API con `TestClient` (sin red ni servidor): `/health`, `/contratos/{codigo}`, `/multas/calcular`, `/politicas/consultar`, `/clausulas/auditar` y manejo de errores 400, 404, 422 y 500. |
 
 Todos los módulos de generación usan el modelo **`gemini-3.1-flash-lite`**, elegido en `docs/decision_arquitectura_modelo.md`, y los embeddings usan **`models/gemini-embedding-001`**.
 
@@ -56,57 +60,87 @@ Todos los módulos de generación usan el modelo **`gemini-3.1-flash-lite`**, el
 
 ## Cómo empezar
 
-1. Crea o activa el entorno virtual de Python (`.venv`).
-2. Instala las dependencias: `pip install -r requirements.txt`.
-3. Copia `.env.example` a `.env` y completa tu `GEMINI_API_KEY`.
-
-## Cómo ejecutar
-
-Desde la raíz del proyecto:
+Desde la carpeta `auditor-contratos-sla/`:
 
 ```bash
-python cliente.py              # auditoría rápida de una cláusula SLA
-python pipeline_limpieza.py    # limpieza/tokenización de un fragmento de contrato
-python pipeline.py             # métricas de calidad del auditor -> resultados_metricas.json
-python src/consumir_gemini.py  # clasificación JSON (tipo_clausula, nivel_riesgo) + latencia y costo
-python test_chunking.py        # inspección de los 9 chunks del manual (sin gastar tokens)
+# 1. Crear y activar el entorno virtual (Windows PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# 2. Instalar dependencias
+pip install -r requirements.txt
+
+# 3. Configurar tu llave de API (editar .env con tu GEMINI_API_KEY)
+copy .env.example .env
+
+# 4. Verificar que todo funciona sin red ni costo (82 pruebas)
+python -m pytest -q
 ```
 
-Desde `src/`:
+## Cómo ejecutar el flujo principal (en orden)
+
+Con el entorno virtual `.venv` activado y desde la raíz `auditor-contratos-sla/`:
 
 ```bash
-cd src
-python consistencia.py             # consistencia del banco de prompts -> prompts/registro_resultados.json
-python evaluacion_modelos.py       # comparación de modelos
-python cadena_tres_pasos.py        # cadena de 3 pasos
-python enrutamiento.py             # auditoría con enrutamiento Financiero/SLA vs. Legal/Normativo
-python prueba_embeddings.py        # similitud coseno y búsqueda semántica de cláusulas
-python rag_indexer.py              # indexa manual_politicas_compra.txt en vectorstore_politicas/
-python evaluador_rag.py            # evalúa precision@k, recall@k y F1 -> resultados_evaluacion_rag.txt
-python registro_rag.py             # consulta RAG con citas + latencia y costo -> registro_latencia_costo_rag.jsonl
-python agente_con_herramientas.py  # agente auditor con 4 herramientas
-python agente_con_memoria.py       # agente con memoria por contrato, HITL y trazas -> trazas_agente.jsonl
-python prevencion_prompt_inyection.py  # bloqueo de consultas y descarte de cláusulas con prompt injection
-python logs_rag.py                      # consulta RAG con logs JSON y trace_id -> rag_logs.jsonl
-python versionado_prompt_langgraph.py   # versionado del prompt + aprobación humana del despliegue (LangGraph)
-python laboratorio_dataset.py           # validación y balance del dataset de cláusulas etiquetadas
-python matriz_riesgos.py                # matriz de riesgos del auditor y análisis de sensibilidad
+# 1. Indexar el manual de políticas en vectorstore_politicas/ (requerido la primera vez)
+python src/rag_indexer.py
+
+# 2. Evaluar precisión y exhaustividad (Recall@3) -> resultados_evaluacion_rag.txt
+python src/evaluador_rag.py
+
+# 3. Ejecutar consultas RAG con citas, latencia y costo -> registro_latencia_costo_rag.jsonl
+python src/registro_rag.py
+
+# 4. Ejecutar consulta RAG con logs JSON, trace_id y tokens -> rag_logs.jsonl
+python src/logs_rag.py
 ```
+
+### API REST (FastAPI) y Docker
+
+```bash
+# Levantar la API localmente (documentación interactiva en http://127.0.0.1:8000/docs)
+uvicorn main:app --reload
+
+# Probar los endpoints contra la API levantada (en otra terminal)
+python cliente_externo.py
+
+# Levantar con Docker Compose
+docker compose up --build
+```
+
+### Seguridad, gobernanza y agente
+
+```bash
+python src/prevencion_prompt_inyection.py  # prueba de bloqueo ante prompt injection
+python src/matriz_riesgos.py               # matriz de riesgos y análisis [AL LIMITE]
+python src/versionado_prompt_langgraph.py  # versionado de prompts + aprobación humana (LangGraph)
+python src/agente_con_memoria.py           # agente con memoria por contrato, HITL y trazas -> trazas_agente.jsonl
+```
+
+### Otros scripts del proyecto
+
+```bash
+python cliente.py                  # cliente REST con backoff y costo de sesión
+python pipeline.py                 # métricas léxicas del auditor -> resultados_metricas.json
+python src/enrutamiento.py         # enrutamiento Financiero/SLA vs. Legal/Normativo
+python src/laboratorio_dataset.py  # validación y balance del dataset de cláusulas
+python test_chunking.py            # inspección de los 9 chunks del manual (sin gastar tokens)
+```
+
+*(Solo `consistencia.py` y `evaluacion_modelos.py` se ejecutan entrando primero con `cd src`.)*
 
 ## Pruebas
-
-Con el entorno virtual del proyecto activado (`.venv`):
 
 ```bash
 python -m pytest -q
 ```
 
-Las 70 pruebas usan mocks y modelos simulados, por lo que se ejecutan en segundos, sin red y sin costo.
+Las 82 pruebas usan mocks, modelos simulados y `TestClient`, por lo que se ejecutan en segundos, sin red y sin costo.
 
 ## Estructura de carpetas
 
 - `src/` : código fuente del Auditor y `manual_politicas_compra.txt`.
-- `docs/` : documentación técnica (`decision_arquitectura_modelo.md`, `limites_metrica.md`, `decision_tuning_vs_rag.md`, `limites_autonomia.md`, `checklist_operativo.md`, diagramas).
+- `docs/` : documentación técnica (`ficha_diseno_funcional.md`, `decision_arquitectura_modelo.md`, `limites_metrica.md`, `decision_tuning_vs_rag.md`, `limites_autonomia.md`, `checklist_operativo.md`, diagramas).
 - `tests/` : reservado para cuando la suite se mueva desde la raíz.
 - `requirements.txt` : dependencias de Python del proyecto.
 - `.env.example` : plantilla de variables de entorno.
@@ -114,6 +148,4 @@ Las 70 pruebas usan mocks y modelos simulados, por lo que se ejecutan en segundo
 
 ## Hoja de ruta (aún no implementado)
 
-Estas piezas se agregarán en los próximos bloques del programa:
-
-- Endpoints HTTP con FastAPI y empaquetado con Docker.
+- Servicio `interfaz` (frontend web) conectado a la API vía `compose.yml`.
